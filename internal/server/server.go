@@ -68,8 +68,10 @@ func Setup(ctx context.Context, st storage.Store, name, password, master string)
 		return t.Put("admins", name, Admin{name, p})
 	})
 }
+
+// decode reads the bounded in-memory copy prepared by bufferBody.
 func decode(r *http.Request, out any) error {
-	d := json.NewDecoder(io.LimitReader(r.Body, 2<<20))
+	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if e := d.Decode(out); e != nil {
 		return bad("invalid JSON request")
@@ -161,6 +163,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Never wait on the client's network connection while holding a transaction.
+	s.bufferBody(r)
 	identity := "anonymous"
 	path := ""
 	op := r.Method + " " + r.URL.Path
